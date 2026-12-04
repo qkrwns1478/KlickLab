@@ -22,7 +22,7 @@ from app.mcp.tools.metrics import register_metrics_tools
 
 MOUNT_PATH = "/mcp"
 # initialize 응답의 serverInfo.version. pyproject.toml 의 version 과 함께 올린다
-SERVER_VERSION = "2.0.0"
+SERVER_VERSION = "2.1.0"
 
 _INSTRUCTIONS = (
     "KlickLab 웹 분석 데이터를 읽기 전용으로 탐색한다. 자주 묻는 지표(개요, 페이지, 유입, 퍼널, "
