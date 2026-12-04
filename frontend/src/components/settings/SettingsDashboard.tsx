@@ -5,6 +5,7 @@ import { ConversionEventMapping } from './ConversionEventMapping';
 import { EventRuleManager } from './EventRuleManager';
 import { ButtonEventManager } from './ButtonEventManager';
 import { DomainManager } from './DomainManager';
+import { McpConnection } from './McpConnection';
 
 export const SettingsDashboard: React.FC = () => {
   const [keyData, setKeyData] = useState<string>('00000000-0000-0000-0000-000000000000');
@@ -92,6 +93,9 @@ export const SettingsDashboard: React.FC = () => {
           <DomainManager />
         </div>
       </div>
+
+      {/* MCP 연결과 토큰 관리 */}
+      <McpConnection />
 
       {/* 전환 이벤트 관리 */}
       <ConversionEventMapping />

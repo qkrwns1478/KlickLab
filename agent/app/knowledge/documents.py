@@ -80,16 +80,25 @@ def render_metric(entry: dict[str, Any]) -> KnowledgeDoc:
     aliases = _lines(entry.get("aliases"))
     title = entry["title"]
     lines = [f"지표 {title}" + (f" (다른 이름: {', '.join(aliases)})" if aliases else "")]
+    sql = str(entry["sql"]).strip()
+    notes = _lines(entry.get("notes"))
     lines.append(f"정의: {entry['definition']}")
-    lines.append(f"계산식: {str(entry['sql']).strip()}")
+    lines.append(f"계산식: {sql}")
     lines.append(f"테이블: {entry['source_table']}")
-    lines += [f"- {n}" for n in _lines(entry.get("notes"))]
+    lines += [f"- {n}" for n in notes]
     return KnowledgeDoc(
         "metric",
         entry["name"],
         title,
         "\n".join(lines),
-        {"aliases": aliases, "source_table": entry["source_table"]},
+        # 본문을 다시 파싱하지 않도록 원래 항목도 둔다 (MCP 카탈로그 resource)
+        {
+            "aliases": aliases,
+            "source_table": entry["source_table"],
+            "definition": str(entry["definition"]).strip(),
+            "sql": sql,
+            "notes": notes,
+        },
     )
 
 

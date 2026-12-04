@@ -6,7 +6,7 @@ import psycopg
 import pytest
 
 from app.config import Settings
-from app.sql.executor import SQLExecutionError, build_executor, to_json_value
+from app.sql.executor import SQLExecutionError, SQLExecutor, build_executor, to_json_value
 
 DEMO_KEY = "klicklab-demo-sdk-key-0001"
 
@@ -127,3 +127,61 @@ def test_result_rows_are_capped(executor):
     assert len(result.rows) == 10
     assert result.row_count == 30
     assert result.truncated
+
+
+def test_bind_params_reach_cursor_and_cost_check():
+    """params 는 본 쿼리와 EXPLAIN 에 같은 값으로 넘어간다 (DB 없이 확인)."""
+    calls = []
+
+    class Cur:
+        description = [type("D", (), {"name": "n"})()]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, params=None, **kw):
+            calls.append((sql, params, kw))
+
+        def fetchone(self):
+            return [[{"Plan": {"Total Cost": 1.0}}]]
+
+        def fetchall(self):
+            return [(1,)]
+
+    class Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def transaction(self, **kw):
+            return self
+
+        def cursor(self):
+            return Cur()
+
+    class Pool:
+        def connection(self):
+            return Conn()
+
+    ex = SQLExecutor(Pool(), tenant_token=lambda key: "t", max_plan_cost=100.0)
+    params = {"p": "/cart"}
+    result = ex.execute("SELECT 1 WHERE x = %(p)s", "k", params=params)
+
+    assert result.rows == [[1]]
+    explain = [c for c in calls if c[0].startswith("EXPLAIN")]
+    main = [c for c in calls if c[0] == "SELECT 1 WHERE x = %(p)s"]
+    assert explain[0][1] == params and main[0][1] == params
+
+
+def test_bind_params_run_on_db(executor):
+    if _count(executor, DEMO_KEY) == 0:
+        pytest.skip("데모 시드 없음")
+    sql = "SELECT count(*) FROM agg_page_daily WHERE page_path = %(path)s"
+    # 따옴표가 든 값도 문자열 결합 없이 값으로만 쓰인다
+    assert executor.execute(sql, DEMO_KEY, params={"path": "/' OR '1'='1"}).rows == [[0]]
+    assert executor.execute(sql, DEMO_KEY, params={"path": "/"}).rows[0][0] > 0

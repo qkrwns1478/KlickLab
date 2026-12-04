@@ -11,6 +11,7 @@ from app.auth import AuthUser, current_user
 from app.config import get_settings
 from app.knowledge.context import close_knowledge_context
 from app.llm.health import log_local_server_status
+from app.mcp.server import mount_mcp
 from app.metrics import HttpMetricsMiddleware
 
 
@@ -23,7 +24,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.run_store = None
     app.state.tracer = None
     await log_local_server_status(get_settings())
-    yield
+    async with run_mcp(app):  # MCP 세션 매니저는 앱 수명 동안만 돈다
+        yield
     # LLM 클라이언트와 Executor 는 두 파이프라인이 공유하므로 여기서 한 번만 닫는다
     if app.state.llm is not None:
         await app.state.llm.aclose()
@@ -49,6 +51,7 @@ app.add_middleware(
 app.include_router(ask.router)
 app.include_router(runs.router)
 app.include_router(runs.conversations_router)
+run_mcp = mount_mcp(app)  # /mcp (인증 필요, lifespan 에서 세션 매니저 실행)
 
 
 @app.get("/agent/health")

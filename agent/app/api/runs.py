@@ -72,12 +72,16 @@ def get_run_store(request: Request, settings: Settings = Depends(get_settings)) 
     return state.run_store
 
 
-def get_tracer(request: Request, settings: Settings = Depends(get_settings)) -> Tracer | NullTracer:
-    state = request.app.state
+def shared_tracer(state: Any, settings: Settings) -> Tracer | NullTracer:
+    """app.state 의 공유 트레이서를 지연 생성한다 (REST·MCP 가 같은 트레이서를 쓴다)."""
     with _build_lock:
         if getattr(state, "tracer", None) is None:
             state.tracer = build_tracer(settings)
     return state.tracer
+
+
+def get_tracer(request: Request, settings: Settings = Depends(get_settings)) -> Tracer | NullTracer:
+    return shared_tracer(request.app.state, settings)
 
 
 def build_agent(

@@ -83,6 +83,9 @@ class KnowledgeContext:
 # 임베딩 모델(bge-m3 약 2GB)을 /agent/ask 와 /agent/runs 가 함께 쓰도록 프로세스에 하나만 둔다
 _shared: KnowledgeContext | None = None
 _lock = threading.Lock()
+# rag 모드가 아닐 때 MCP 가 쓰는 키워드 전용 검색기 (임베딩 모델 없음)
+_keyword_retriever: KnowledgeRetriever | None = None
+_keyword_pool: ConnectionPool | None = None
 
 
 def get_knowledge_context(settings: Settings) -> KnowledgeContext | None:
@@ -105,9 +108,33 @@ def get_knowledge_context(settings: Settings) -> KnowledgeContext | None:
         return _shared
 
 
+def get_shared_retriever(settings: Settings) -> KnowledgeRetriever:
+    """MCP 등 에이전트 루프 밖에서 쓰는 검색기.
+
+    rag 모드면 공유 컨텍스트의 검색기를 쓰고, 아니면 임베딩 모델을 올리지 않는 키워드 전용
+    검색기를 프로세스에 하나만 만든다.
+    """
+    global _keyword_retriever, _keyword_pool
+    context = get_knowledge_context(settings)
+    if context is not None:
+        return context.retriever
+    with _lock:
+        if _keyword_retriever is None:
+            _keyword_pool = ConnectionPool(
+                settings.dsn(read_only=False), min_size=1, max_size=2, open=False
+            )
+            _keyword_pool.open(wait=False)
+            _keyword_retriever = KnowledgeRetriever(_keyword_pool, None)
+        return _keyword_retriever
+
+
 def close_knowledge_context() -> None:
-    global _shared
+    global _shared, _keyword_retriever, _keyword_pool
     with _lock:
         if _shared is not None:
             _shared.close()
             _shared = None
+        if _keyword_pool is not None:
+            _keyword_pool.close()
+        _keyword_pool = None
+        _keyword_retriever = None

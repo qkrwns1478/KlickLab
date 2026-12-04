@@ -84,6 +84,15 @@ class Settings(BaseSettings):
     agent_max_prompt_tokens: int | None = None
     # LLM 에 돌려주는 SQL 결과 행 수 (토큰 절약). 실행 로그에는 sql_result_rows 까지 남긴다
     agent_tool_result_rows: int = 20
+    # MCP run_sql 이 클라이언트에 돌려주는 행 수 상한
+    mcp_tool_result_rows: int = 100
+    # MCP 장기 토큰(klk_) 조회 결과 캐시. 폐기가 이 시간 안에 반영된다. 없는 토큰은 짧게만 캐시한다
+    mcp_token_cache_seconds: float = 60.0
+    mcp_token_negative_cache_seconds: float = 5.0
+    mcp_token_touch_interval_seconds: float = 60.0  # last_used_at 갱신 간격 (토큰당)
+    # MCP 호출 제한 (사용자별, 프로세스 메모리 기준)
+    mcp_rate_limit_per_minute: int = 60
+    mcp_run_sql_concurrency: int = 2
 
     # 지식 베이스 (Phase 3)
     #  prompt: 스키마 요약·지표 정의를 시스템 프롬프트에 직접 넣는다 (Phase 1~2 기준선)
