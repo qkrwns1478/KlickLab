@@ -13,7 +13,7 @@ DB 계층 방어는 guard 를 우회한 SQL 이 들어와도 버텨야 한다.
 import math
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from datetime import time as dtime
@@ -85,7 +85,15 @@ class SQLExecutor:
         self._result_rows = result_rows
         self._max_plan_cost = max_plan_cost
 
-    def execute(self, sql: str, sdk_key: str, *, result_rows: int | None = None) -> QueryResult:
+    def execute(
+        self,
+        sql: str,
+        sdk_key: str,
+        *,
+        result_rows: int | None = None,
+        params: Mapping[str, Any] | Sequence[Any] | None = None,
+    ) -> QueryResult:
+        """params 는 %(name)s / %s 자리표시자에 바인드한다 (정형 tool 의 사용자 입력용)."""
         keep = result_rows or self._result_rows
         started = time.monotonic()
         try:
@@ -105,8 +113,8 @@ class SQLExecutor:
                         (token, str(self._timeout), TIMEZONE),
                     )
                     if self._max_plan_cost is not None:
-                        self._check_cost(cur, sql)
-                    cur.execute(sql, prepare=True)  # 여러 문장이 들어오면 구문 오류
+                        self._check_cost(cur, sql, params)
+                    cur.execute(sql, params, prepare=True)  # 여러 문장이 들어오면 구문 오류
                     if cur.description is None:
                         raise SQLExecutionError("error", "결과 집합이 없는 문장입니다.")
                     columns = [d.name for d in cur.description]
@@ -134,8 +142,13 @@ class SQLExecutor:
             elapsed_ms=int((time.monotonic() - started) * 1000),
         )
 
-    def _check_cost(self, cur: psycopg.Cursor, sql: str) -> None:
-        cur.execute("EXPLAIN (FORMAT JSON) " + sql, prepare=True)
+    def _check_cost(
+        self,
+        cur: psycopg.Cursor,
+        sql: str,
+        params: Mapping[str, Any] | Sequence[Any] | None,
+    ) -> None:
+        cur.execute("EXPLAIN (FORMAT JSON) " + sql, params, prepare=True)
         plan = cur.fetchone()[0][0]["Plan"]
         cost = float(plan["Total Cost"])
         if cost > self._max_plan_cost:

@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       '/api': 'http://localhost:4000',
       '/agent': 'http://localhost:8000',
+      '/mcp': 'http://localhost:8000',
     },
     allowedHosts: ['klicklab.co.kr'],
   },

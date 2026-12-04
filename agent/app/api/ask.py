@@ -93,14 +93,18 @@ def get_shared_llm(request: Request, settings: Settings = Depends(get_settings))
     return state.llm
 
 
-def get_shared_executor(
-    request: Request, settings: Settings = Depends(get_settings)
-) -> SQLExecutor:
-    state = request.app.state
+def shared_executor(state: Any, settings: Settings) -> SQLExecutor:
+    """app.state 의 공유 Executor 를 지연 생성한다 (REST·MCP 가 같은 커넥션 풀을 쓴다)."""
     with _build_lock:
         if getattr(state, "executor", None) is None:
             state.executor = build_sql_executor(settings)
     return state.executor
+
+
+def get_shared_executor(
+    request: Request, settings: Settings = Depends(get_settings)
+) -> SQLExecutor:
+    return shared_executor(request.app.state, settings)
 
 
 def build_text_to_sql(

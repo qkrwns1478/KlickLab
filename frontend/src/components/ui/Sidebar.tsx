@@ -154,7 +154,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       >
         <div className="text-xs text-gray-500 whitespace-nowrap">
-          <div>버전 2.0.0</div>
+          <div>버전 2.1.0</div>
           <div>© 2025-2026 KlickLab. All rights reserved.</div>
         </div>
       </div>

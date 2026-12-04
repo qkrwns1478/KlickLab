@@ -32,6 +32,14 @@ TOOL_SECONDS = Histogram(
     "agent_tool_duration_seconds", "도구 실행 시간", ["tool"], buckets=CALL_BUCKETS
 )
 
+MCP_TOOL_CALLS = Counter("mcp_tool_calls_total", "MCP tool 호출 수", ["tool", "status"])
+MCP_TOOL_SECONDS = Histogram(
+    "mcp_tool_duration_seconds",
+    "MCP tool 실행 시간 (거절된 호출 포함)",
+    ["tool"],
+    buckets=CALL_BUCKETS,
+)
+
 FEEDBACK = Counter("agent_feedback_total", "실행 결과 피드백", ["value"])
 
 HTTP_REQUESTS = Counter(
@@ -74,6 +82,11 @@ def record_llm_error(status: int | None) -> None:
 def record_tool(tool: str, *, ok: bool, seconds: float) -> None:
     TOOL_CALLS.labels(tool, "ok" if ok else "error").inc()
     TOOL_SECONDS.labels(tool).observe(seconds)
+
+
+def record_mcp_tool(tool: str, status: str, seconds: float) -> None:
+    MCP_TOOL_CALLS.labels(tool, status).inc()
+    MCP_TOOL_SECONDS.labels(tool).observe(seconds)
 
 
 def record_run(status: str, difficulty: str | None, seconds: float) -> None:
